@@ -158,7 +158,6 @@ public:
     /// \param servoIds IDs of servos to control, default 1
     FeetechServo(std::string port="/dev/ttyUSB0", long const &baud=1000000, const double frequency=250, const std::vector<uint8_t>& servo_ids = {1}, bool homing=true, bool logging=false);
 
-
     /// \brief Destructor. Close the serial port.
     ~FeetechServo();
     
@@ -171,6 +170,8 @@ public:
     /// \param[in] servoId ID of the servo
     /// \return True if servo responded to ping
     bool ping(uint8_t const &servoId);
+
+    void start();
 
     /// \brief Close the serial port
     /// \return True on success

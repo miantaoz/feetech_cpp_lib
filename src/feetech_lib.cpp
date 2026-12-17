@@ -53,7 +53,7 @@ FeetechServo::FeetechServo(std::string port, long const &baud,
         servoData_[i].currentTemperature = 0.0;
         servoData_[i].currentCurrent = 0.0;
         servoData_[i].currentPWM = 0.0;
-        servoData_[i].homePosition = 0; // In ticks at horn
+        servoData_[i].homePosition = 2048; // In ticks at horn
         servoData_[i].homingMode = 0; // Default no homing
 
         servoData_[i].gearRatio = 1.0; // From horn to output, i.e. if horn:output = 2:1, gear ratio is 2
@@ -124,8 +124,20 @@ FeetechServo::FeetechServo(std::string port, long const &baud,
         }
         else
         {
-            setReferencePosition(servoData_[i].servoId, servoData_[i].currentPosition);
+            writeTargetPosition(
+                servoData_[i].servoId,
+                servoData_[i].previousHornPosition
+            );
+
+            setReferencePosition(
+                servoData_[i].servoId,
+                servoData_[i].currentPosition
+            );
         }
+        // else
+        // {
+        //     setReferencePosition(servoData_[i].servoId, servoData_[i].currentPosition);
+        // }
         
         writeReturnDelayTime(servoData_[i].servoId, 0);
         writeTorqueEnable(servoData_[i].servoId, true);
@@ -134,26 +146,47 @@ FeetechServo::FeetechServo(std::string port, long const &baud,
         writeMode(servoData_[i].servoId, STSMode::STS_POSITION);
     }
     
-    std::cout << "Starting timer "<< std::endl;
-    timer_ = std::make_unique<BoostTimer>(frequency, std::bind(&FeetechServo::execute, this));
+    // std::cout << "Starting timer "<< std::endl;
+    // timer_ = std::make_unique<BoostTimer>(frequency, std::bind(&FeetechServo::execute, this));
+}
+
+void FeetechServo::start()
+{
+    timer_ = std::make_unique<BoostTimer>(
+        settings_.frequency,
+        std::bind(&FeetechServo::execute, this)
+    );
 }
 
 FeetechServo::~FeetechServo()
 {
-    // Set velocity to zero
-    stopAll();
+    // Stop the background control loop and join its thread
+    timer_.reset();
 
-    // Set torque disable
+    // Disable torque on all servos
     for (size_t i = 0; i < servoData_.size(); ++i)
     {
         writeTorqueEnable(servoData_[i].servoId, false);
     }
-    
-    // Close serial port
+
+    // Close serial connection
     close();
-    // Delete serial port and io_context
-    delete this->serial_;
+
     delete this->io_context_;
+
+    // // Set velocity to zero
+    // stopAll();
+    // // Set torque disable
+    // for (size_t i = 0; i < servoData_.size(); ++i)
+    // {
+    //     writeTorqueEnable(servoData_[i].servoId, false);
+    // }
+    //
+    // // Close serial port
+    // close();
+    // // Delete serial port and io_context
+    // delete this->serial_;
+    // delete this->io_context_;
 }
 
 bool FeetechServo::execute()
